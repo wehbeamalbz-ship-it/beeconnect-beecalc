@@ -1,66 +1,315 @@
-/**
- * BeeConnect Business Registration Form
- * Creates a new Google Form and a linked Google Sheets response spreadsheet.
- */
 
-function createBeeConnectForm() {
-  const form = FormApp.create('BeeConnect – Business Registration');
-
-  form.setDescription(
-    'Find Work. Share Opportunities. Grow Together.\n\n' +
-    'Welcome to BeeConnect!\n\n' +
-    'BeeConnect helps businesses connect, share opportunities, find available resources, ' +
-    'and build partnerships. Whether you are a restaurant looking for available drivers ' +
-    'or cooks, a business needing temporary help, or a company looking for new opportunities, ' +
-    'register your interest here.\n\n' +
-    'This is an early-stage registration of interest. Submitting this form does not guarantee ' +
-    'that workers, jobs, or business matches are currently available.'
-  );
-
-  form.setConfirmationMessage(
-    'Thank you for registering your interest in BeeConnect! We appreciate your support as we build a better way for businesses to connect.'
-  );
-
-  form.setCollectEmail(false);
-  form.setLimitOneResponsePerUser(false);
-  // Google Forms controls organization/sign-in restrictions in its Settings UI.
-  // This script deliberately does not call the unsupported setRequireLogin() method.
-  form.setShowLinkToRespondAgain(false);
-  form.setProgressBar(true);
-
-  form.addTextItem().setTitle('Business Name').setRequired(true);
-  form.addTextItem().setTitle('Your Name').setRequired(true);
-  form.addTextItem().setTitle('Business Email Address').setRequired(true);
-  form.addTextItem().setTitle('Phone Number (optional)').setRequired(false);
-  form.addTextItem().setTitle('City and Province').setRequired(true);
-  form.addTextItem().setTitle('What industry is your business in?').setRequired(true);
-
-  form.addCheckboxItem()
-    .setTitle('What are you looking for?')
-    .setChoiceValues([
-      'Finding new work or customers',
-      'Finding available workers (for example, drivers or cooks)',
-      'Finding another business to help cover a job or shift',
-      'Sharing available resources or capacity',
-      'Finding business partners',
-      'All of the above'
-    ])
-    .setRequired(true);
-
-  form.addParagraphTextItem()
-    .setTitle('Tell us briefly about your business and what you need.')
-    .setHelpText('For example: We are a restaurant looking for drivers or cooks when needed.')
-    .setRequired(true);
-
-  form.addMultipleChoiceItem()
-    .setTitle('Would you be interested in testing BeeConnect as an early member?')
-    .setChoiceValues(['Yes', 'Maybe', 'No'])
-    .setRequired(true);
-
-  const spreadsheet = SpreadsheetApp.create('BeeConnect – Registration Responses');
-  form.setDestination(FormApp.DestinationType.SPREADSHEET, spreadsheet.getId());
-
-  Logger.log('FORM EDIT LINK: ' + form.getEditUrl());
-  Logger.log('PUBLIC REGISTRATION LINK: ' + form.getPublishedUrl());
-  Logger.log('RESPONSE SPREADSHEET: ' + spreadsheet.getUrl());
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BeeCalc | Free Business Job Profit Calculator</title>
+<meta name="description" content="Free contractor job profit calculator. Calculate labour, materials, job costs, markup, customer quotes and estimated profit.">
+<style>
+:root {
+  --navy: #14243b;
+  --gold: #f2b632;
+  --cream: #fffaf0;
+  --text: #263449;
+  --muted: #64748b;
+  --line: #e5e7eb;
 }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f6fa;
+  color: var(--text);
+}
+header {
+  background: var(--navy);
+  color: white;
+  padding: 25px 18px;
+  text-align: center;
+}
+.brand { color: var(--gold); font-weight: bold; letter-spacing: 2px; }
+header h1 { margin: 12px 0 6px; font-size: 32px; }
+header p { margin: 0; color: #e2e8f0; }
+main { max-width: 1050px; margin: 30px auto; padding: 0 16px; }
+.intro { text-align: center; margin-bottom: 24px; }
+.intro h2 { color: var(--navy); }
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.panel {
+  background: white;
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 4px 18px rgba(0,0,0,.06);
+}
+.panel h2 { color: var(--navy); margin-top: 0; }
+.field { margin-bottom: 16px; }
+label {
+  display: block;
+  font-weight: bold;
+  font-size: 14px;
+  margin-bottom: 7px;
+}
+input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+}
+input:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.hint { color: var(--muted); font-size: 12px; margin-top: 5px; }
+.results { background: var(--cream); }
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid #eadfca;
+}
+.result-row strong { text-align: right; }
+.result-row.total {
+  font-size: 19px;
+  font-weight: bold;
+  color: var(--navy);
+}
+.highlight {
+  background: var(--navy);
+  color: white;
+  padding: 18px;
+  border-radius: 10px;
+  margin-top: 18px;
+}
+.highlight small { color: #dbeafe; }
+.highlight .amount { font-size: 30px; font-weight: bold; margin-top: 6px; }
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 13px 18px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.primary { background: var(--gold); color: var(--navy); }
+.secondary { background: #e8edf4; color: var(--navy); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 20px; }
+footer {
+  text-align: center;
+  padding: 25px;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media(max-width: 720px) {
+  .layout { grid-template-columns: 1fr; }
+  header h1 { font-size: 27px; }
+}
+@media print {
+  body { background: white; }
+  header { background: white; color: black; }
+  header p { color: black; }
+  .panel { box-shadow: none; border: 1px solid #ddd; }
+  .actions, footer { display: none; }
+  main { margin: 10px auto; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">🐝 BEECONNECT</div>
+  <h1>BeeCalc</h1>
+  <p>Know your costs. Price your work. Protect your profit.</p>
+</header>
+
+<main>
+  <section class="intro">
+    <h2>Free Business Job Profit Calculator</h2>
+    <p>Calculate your estimated job costs, customer quote and potential profit.</p>
+  </section>
+
+  <div class="layout">
+    <section class="panel">
+      <h2>1. Enter your job details</h2>
+
+      <div class="field">
+        <label for="workers">Number of workers</label>
+        <input id="workers" type="number" min="0" step="1" value="2">
+      </div>
+
+      <div class="field">
+        <label for="hours">Hours per worker</label>
+        <input id="hours" type="number" min="0" step="0.5" value="8">
+      </div>
+
+      <div class="field">
+        <label for="rate">Hourly labour cost ($)</label>
+        <input id="rate" type="number" min="0" step="0.01" value="30">
+        <div class="hint">Enter your estimated cost per worker per hour.</div>
+      </div>
+
+      <div class="field">
+        <label for="materials">Materials ($)</label>
+        <input id="materials" type="number" min="0" step="0.01" value="250">
+      </div>
+
+      <div class="field">
+        <label for="other">Other job expenses ($)</label>
+        <input id="other" type="number" min="0" step="0.01" value="75">
+        <div class="hint">For equipment, travel, rentals and other expenses.</div>
+      </div>
+
+      <div class="field">
+        <label for="contingency">Contingency (%)</label>
+        <input id="contingency" type="number" min="0" step="0.1" value="5">
+      </div>
+
+      <div class="field">
+        <label for="markup">Markup (%)</label>
+        <input id="markup" type="number" min="0" step="0.1" value="25">
+      </div>
+
+      <div class="field">
+        <label for="tax">Sales tax (%)</label>
+        <input id="tax" type="number" min="0" step="0.1" value="0">
+        <div class="hint">Enter the applicable tax rate, if any.</div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" onclick="calculate()">Calculate</button>
+        <button class="secondary" onclick="resetCalculator()">Reset</button>
+      </div>
+    </section>
+
+    <section class="panel results">
+      <h2>2. Your estimated results</h2>
+
+      <div class="result-row">
+        <span>Labour cost</span>
+        <strong id="labourResult">$480.00</strong>
+      </div>
+      <div class="result-row">
+        <span>Materials and other expenses</span>
+        <strong id="expensesResult">$325.00</strong>
+      </div>
+      <div class="result-row">
+        <span>Contingency allowance</span>
+        <strong id="contingencyResult">$40.25</strong>
+      </div>
+      <div class="result-row total">
+        <span>Estimated total job cost</span>
+        <strong id="costResult">$845.25</strong>
+      </div>
+      <div class="result-row">
+        <span>Markup amount</span>
+        <strong id="markupResult">$211.31</strong>
+      </div>
+      <div class="result-row">
+        <span>Suggested quote before tax</span>
+        <strong id="quoteResult">$1,056.56</strong>
+      </div>
+      <div class="result-row">
+        <span>Estimated sales tax</span>
+        <strong id="taxResult">$0.00</strong>
+      </div>
+
+      <div class="highlight">
+        <small>Estimated customer total</small>
+        <div class="amount" id="totalResult">$1,056.56</div>
+      </div>
+
+      <div class="result-row" style="margin-top:12px">
+        <span>Estimated gross profit</span>
+        <strong id="profitResult">$211.31</strong>
+      </div>
+      <div class="result-row">
+        <span>Estimated gross margin</span>
+        <strong id="marginResult">20.00%</strong>
+      </div>
+
+      <div class="actions">
+        <button class="primary" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+
+      <p class="note">
+        This is an illustrative estimate, not a guaranteed profit or formal quote.
+        Check that your costs include applicable payroll burden, insurance,
+        overhead, permits, equipment, financing and other expenses.
+        Verify applicable tax rates and tax treatment with a qualified professional.
+        Gross profit here is before any costs you have not entered.
+      </p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  © 2026 BeeConnect | BeeCalc — Helping businesses work smarter together.
+</footer>
+
+<script>
+const ids = [
+  "workers", "hours", "rate", "materials",
+  "other", "contingency", "markup", "tax"
+];
+
+function value(id) {
+  const number = Number(document.getElementById(id).value);
+  return Number.isFinite(number) && number >= 0 ? number : 0;
+}
+
+function money(number) {
+  return number.toLocaleString("en-CA", {
+    style: "currency",
+    currency: "CAD"
+  });
+}
+
+function calculate() {
+  const labour = value("workers") * value("hours") * value("rate");
+  const expenses = value("materials") + value("other");
+  const base = labour + expenses;
+  const contingency = base * value("contingency") / 100;
+  const cost = base + contingency;
+  const markup = cost * value("markup") / 100;
+  const quote = cost + markup;
+  const tax = quote * value("tax") / 100;
+  const total = quote + tax;
+  const profit = quote - cost;
+  const margin = quote > 0 ? profit / quote * 100 : 0;
+
+  document.getElementById("labourResult").textContent = money(labour);
+  document.getElementById("expensesResult").textContent = money(expenses);
+  document.getElementById("contingencyResult").textContent = money(contingency);
+  document.getElementById("costResult").textContent = money(cost);
+  document.getElementById("markupResult").textContent = money(markup);
+  document.getElementById("quoteResult").textContent = money(quote);
+  document.getElementById("taxResult").textContent = money(tax);
+  document.getElementById("totalResult").textContent = money(total);
+  document.getElementById("profitResult").textContent = money(profit);
+  document.getElementById("marginResult").textContent = margin.toFixed(2) + "%";
+}
+
+function resetCalculator() {
+  document.getElementById("workers").value = 2;
+  document.getElementById("hours").value = 8;
+  document.getElementById("rate").value = 30;
+  document.getElementById("materials").value = 250;
+  document.getElementById("other").value = 75;
+  document.getElementById("contingency").value = 5;
+  document.getElementById("markup").value = 25;
+  document.getElementById("tax").value = 0;
+  calculate();
+}
+
+ids.forEach(id => {
+  document.getElementById(id).addEventListener("input", calculate);
+});
+
+calculate();
+</script>
+
+</body>
+</html>
